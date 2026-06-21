@@ -1,0 +1,332 @@
+\chapter{GPTの入出力とデータ準備}
+\section{GPTの入出力}
+ここではGPTがどのように文字列を受け取り、どのように出力しているのかを見ていきます。
+\subsection{トークン課金}
+
+生成AIのAPIでは、トークン単位で課金されることが一般的です。
+ここでは、トークンの詳細な説明は後回しにして、まず課金の考え方を見ていきます。
+例えば、GPT-4oのAPI使用料金を確認すると、次のように記載されています。
+
+\begin{tcolorbox}[title=GPT-4oのAPI料金]
+\begin{itemize}
+  \item 入力：100万トークン毎に2.5ドル
+  \item 出力：100万トークン毎に10ドル
+\end{itemize}
+\end{tcolorbox}
+APIの使用回数ではなく、トークンの使用量に基づいた従属課金となっています。具体的に計算してみましょう。
+\begin{tcolorbox}[title=料金計算の例]
+入力が1000トークン、出力が500トークンの場合、料金は次のように計算できます。
+
+\[
+\text{入力料金}
+=
+2.5 \times \frac{1000}{1000000}
+=
+0.0025\ \text{ドル}
+\]
+
+\[
+\text{出力料金}
+=
+10 \times \frac{500}{1000000}
+=
+0.005\ \text{ドル}
+\]
+
+\[
+\text{合計料金}
+=
+0.0025 + 0.005
+=
+0.0075\ \text{ドル}
+\]
+
+1ドルを150円として計算すると、
+
+\[
+\text{合計料金}
+=
+0.0075 \times 150
+=
+1.125\ \text{円}
+\]
+\end{tcolorbox}
+文字数が増えるほどトークン数も基本的に増えますが、
+文字数がトークン数とのイコールな関係でないため、少しややこしいところでもあります。
+\subsection{文字列とトークンの関係}
+GPT内部に文字をそのまま入れているのではなく、
+トークンに分割して処理しています。
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=6mm,
+  flow/.style={
+    draw,
+    rounded corners=2pt,
+    align=center,
+    minimum width=0.58\linewidth,
+    inner sep=6pt
+  },
+  connector/.style={
+    -{Latex[length=2mm]},
+    line width=0.4pt
+  }
+]
+\node[flow] (input) {入力テキスト};
+\node[flow, below=12mm of input] (token) {トークンに分割};
+\node[flow, below=12mm of token] (id) {トークンIDに変換};
+\node[flow, below=12mm of id] (model) {モデルに入力される};
+\draw[connector] (input) -- (token);
+\draw[connector] (token) -- (id);
+\draw[connector] (id) -- (model);
+\end{tikzpicture}
+\caption{文字列がトークンIDに変換されてモデルに入力されるまでの流れ}
+\label{fig:text_to_token_id}
+\end{figure}
+
+しかし、どのように処理されているのかイメージしづらい部分でもあります。
+まず、シンプルに１文字単位で分割する例をみてましょう。
+以下では、トークンIDと表記していますが、具体的にはテキストが一度トークンに分割され、
+そのトークンを一意に識別する番号をトークンIDと呼びます。
+
+\begin{tcolorbox}[title=１文字を１トークンとみなす単純化したイメージ]
+入力：
+かきくけこ
+
+トークン：
+か, き, く, け, こ
+
+トークンID：
+1, 2, 3, 4, 5
+\end{tcolorbox}
+
+上記の例は、非常に分かりやすく、文字とトークンが1対1の関係を持っています。
+
+トークンの分割には、BPE（Byte Pair Encoding）に基づいた手法が一般的に用いられています。
+これは、テキストをそのまま扱うのではなく、
+まずバイト列として扱い、その上で頻出するパターンをまとめていくことで
+トークンを構成する方法です。\\
+この手法では、
+出現頻度の高い文字列は1つのトークンとしてまとめられやすく、
+逆に出現頻度の低い文字列は、複数のトークンに分割される傾向があります。\\
+そのため、英語のように頻出パターンが多い言語では
+1単語が1トークンにまとまることもありますが、
+日本語のように文字の組み合わせが多様な場合は、
+より細かく分割されることがあります。
+
+ここで察したと思いますが、トークンはトークン化を行う手法によって異なり、
+本書ではBPEよりもシンプルな手法を用いてLLMを実装するため、
+ここでは「実際の商用GPTでは、文字とトークンの対応は一対一ではない」という点を把握しておけば十分です。
+
+このウェブサイト（https://tiktokenizer.vercel.app/?model=gpt-4o）では、
+入力したテキストがどのように分割され、
+それぞれがどのトークンIDに対応するかを確認できます。幾つか試してみましょう。
+
+\begin{tcolorbox}[title=１文字が１トークン単位（GPT-4oの場合）]
+入力：
+かきくけこ
+
+トークンID：
+7128, 11852, 10459, 15707, 8468
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=１単語が１トークン単位（GPT-4oの場合）]
+入力：
+あなた
+
+トークンID：
+177776
+\end{tcolorbox}
+
+\begin{tcolorbox}[title=１文字が複数トークン（GPT-4oの場合）]
+入力：
+菅
+
+トークンID：
+18229, 227
+\end{tcolorbox}
+
+GPT-4oでは、
+「か」「き」「く」「け」「こ」や「あなた」などの文字列を単位としたトークンが、
+約20万程度の語彙としてあらかじめ用意されています。\\
+では、この約20万の語彙に含まれる文字列しか扱えないのでしょうか。\\
+実はそういうわけではありません。
+語彙に含まれていない文字列であっても、
+「菅」のように、\textbf{複数のトークンに分割して表現}することができます。
+これは、トークンが固定された単語の集合ではなく、
+より小さな単位（バイトや部分文字列）の組み合わせとしても表現できるためです。\\
+このように、
+未知の文字列であっても既存のトークンの組み合わせで表現できる点が、
+BPE（Byte Pair Encoding）に基づく手法の大きな特徴であり、
+広く利用されている理由の一つです。
+
+では、すべての文字や単語をそのままトークンにすればよいのではないか、
+と思うかもしれません。\\
+これについては本書を進める中で詳しく扱いますが、
+トークン数を増やしすぎると、学習や推論にかかる計算コストが大きくなります。
+また、出現頻度の低いトークンは学習データ中で十分に学習されにくく、
+かえってモデルの性能を下げる可能性があります。
+
+\subsection{GPTの入力と出力の形式}
+
+文字列がトークンに変換されて、モデル内部に入ることを説明しました。
+GPTでは複数の文字を一度に取り込むことができるますが、
+出力は次のトークンのみになります。
+よって、文章を形成するために、複数回に渡って出力を行います。\\
+例えば、「おはようございます。」と入力すると、
+「おはよ！」と返ってきたとします。
+入出力の挙動は以下のように、繰り返しGPTを走らせています。
+
+\begin{tcolorbox}[title=特別トークンを考えない場合のイメージ]
+\small
+\begin{tabular}{|p{0.72\textwidth}|p{0.14\textwidth}|}
+\hline
+入力 & 出力 \\
+\hline
+おはようございます。 & お \\
+\hline
+おはようございます。お & は \\
+\hline
+おはようございます。おは & よ \\
+\hline
+おはようございます。おはよ & ！ \\
+\hline
+おはようございます。おはよ！ & （終了） \\
+\hline
+\end{tabular}
+\end{tcolorbox}
+
+雰囲気はつかめますが、もう少し細かいところをみていきましょう。
+上記の例だと、
+この入力の中で、どこまでがユーザーの発言で、
+どこからがGPTの出力なのか、区別が難しい形式になっています。\\
+これを解決するために導入されるのが、特別なトークンです。
+
+\begin{tcolorbox}[title=GPTが1トークンずつ出力するイメージ]
+\small
+\begin{tabular}{|p{0.72\textwidth}|p{0.14\textwidth}|}
+\hline
+入力 & 出力 \\
+\hline
+\texttt{<|start|>user<|sep|>}おはようございます。 \newline
+\texttt{<|end|> <|start|>assistant<|sep|>} & お \\
+\hline
+\texttt{<|start|>user<|sep|>}おはようございます。 \newline
+\texttt{<|end|> <|start|>assistant<|sep|>} お & は \\
+\hline
+\texttt{<|start|>user<|sep|>}おはようございます。 \newline
+\texttt{<|end|> <|start|>assistant<|sep|>} おは & よ \\
+\hline
+\texttt{<|start|>user<|sep|>}おはようございます。 \newline
+\texttt{<|end|> <|start|>assistant<|sep|>} おはよ & ！ \\
+\hline
+\texttt{<|start|>user<|sep|>}おはようございます。 \newline
+\texttt{<|end|> <|start|>assistant<|sep|>} おはよ！ & \texttt{<|end|>} \\
+\hline
+\end{tabular}
+\end{tcolorbox}
+
+上に急に出てきた文字列、\texttt{<|start|>}、\texttt{<|sep|>}、\texttt{<|end|>} は、特殊トークンと呼ばれます。\\
+これらはそれぞれ 1 つのトークンとして辞書に登録されており、
+「誰が」「どこからどこまで」発言したのかを明確に表現するために使われます。\\
+ここで、それぞれの役割は以下の通りです：
+\begin{itemize}
+    \item \texttt{<|start|>}：新しい発言の始まり
+    \item \texttt{<|sep|>}：話者名と本文の区切り
+    \item \texttt{<|end|>}：その発言の終わり
+\end{itemize}
+
+例えば、
+\begin{center}
+\texttt{<|start|>user<|sep|>}おはようございます。\texttt{<|end|>}
+\end{center}
+という形であれば、これは user が「おはようございます。」と発言したことを表しています。\\
+さらに、次のように入力されると：
+\begin{center}
+\texttt{<|start|>user<|sep|>}おはようございます。 \\
+\texttt{<|end|><|start|>assistant<|sep|>}
+\end{center}
+
+「おはようございます」は user の発言であることが明示され、
+続いて assistant の発言を生成するようにモデルに指示していることになります。
+
+つまり、このような特殊トークンによって、
+モデルは会話を単なる文字列ではなく、
+\textbf{構造を持ったデータとして理解している}のです。
+
+\section{かなデータを準備}
+
+本書では、かな（ひらがな・カタカナ）、数字、そして一部の記号のみを対象として、
+トークン数を最小限に抑えた形でGPTの構築を進めていきます。
+
+\subsection{ChatGPTを利用して小説生成}
+
+構築プロセスを楽しむためにも、学習に使用するデータを読者自身で作成してみましょう。
+
+ここでは、ChatGPTを用いて小説を生成し、その内容をテキストファイルとして保存します。
+
+\begin{tcolorbox}[title=使用するプロンプト例]
+\ttfamily
+「機械が意識を持ち始める」を題材に自由に小説を書いてください。\\
+ただし、出力は必ず、ひらがな、カタカナ、半角数字、記号（「」、。）のみを使用してください。\\
+できるだけ長くコードブロック内に書いてください。
+\end{tcolorbox}
+※題材に関しては自由に決めてください。
+
+また、出力された内容に対して、以下の指示を繰り返し入力し、小説をさらに生成していきましょう。
+
+\begin{tcolorbox}[title=追加プロンプト例]
+\ttfamily
+もっと書いてください。
+\end{tcolorbox}
+
+生成された小説の内容を、「gpt\_training\_data.txt」という名前でテキストファイルとして保存しましょう。
+
+\subsection{トークン化とID変換}
+
+１字ごとをトークンとします。実際にファイルを読み込んでみましょう。
+
+\begin{tcolorbox}[title=テキストの読み込みと語彙の作成]
+\begin{verbatim}
+# テキストファイルの読み込み
+with open("gpt_training_data.txt", "r", encoding="utf-8") as f:
+    text = f.read()
+
+# 語彙の作成（重複を除いた文字一覧）
+chars = sorted(list(set(text)))
+vocab_size = len(chars)
+
+print(chars)
+print(vocab_size)
+\end{verbatim}
+\end{tcolorbox}
+
+次に、文字とインデックスを対応づける辞書を作成します。
+この辞書を使って、文字列をインデックス列に変換し、
+またインデックス列から元の文字列に戻す関数を作成します。
+
+\begin{tcolorbox}[title=辞書と変換関数の作成]
+\begin{verbatim}
+# 文字 → インデックス
+stoi = {ch: i for i, ch in enumerate(chars)}
+
+# インデックス → 文字
+itos = {i: ch for i, ch in enumerate(chars)}
+
+# 文字列 → インデックス列
+def encode(text):
+    return [stoi[ch] for ch in text]
+
+# インデックス列 → 文字列
+def decode(indices):
+    return "".join([itos[i] for i in indices])
+
+# 確認
+encoded = encode("こんにちは")
+decoded = decode(encoded)
+
+print(encoded)
+print(decoded)
+\end{verbatim}
+\end{tcolorbox}

@@ -1,0 +1,232 @@
+\chapter{文字埋め込みモデル}
+
+\section{埋め込みモデル}
+
+\subsection{二層モデル}
+これまではシンプルなモデルとして、
+1層の全結合層とソフトマックスを組み合わせたモデルを考えていました。
+
+次に2層して以下の形を考えてみます。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{chapters/06_embed_model/figures/二層モデル.png}
+\caption{全ての重みパラメータのパターンを探索するイメージ}
+\end{figure}
+
+\begin{tcolorbox}[title=二層モデルの構成]
+
+語彙数を $N$、中間層の次元数を $M$ とします。
+
+このモデルは、
+
+\[
+N
+\longrightarrow
+M
+\longrightarrow
+N
+\]
+
+という構造になっています。
+
+1層目では、語彙数 $N$ の one-hot ベクトルを
+$M$ 次元のベクトルへ変換します。
+
+\[
+N \rightarrow M
+\]
+
+2層目では、その $M$ 次元のベクトルから
+語彙数 $N$ 個のスコアを計算します。
+
+\[
+M \rightarrow N
+\]
+
+最後に softmax を適用し、
+各文字が次に出現する確率を計算します。
+
+\end{tcolorbox}
+
+例えば、
+$N = 160, M = 60$ だとすると、
+
+\[
+N \times N + N
+=
+160 \times 160 + 160
+=
+25,760
+\]
+
+となります。
+
+一方で、二層モデルでは、
+
+\[
+N \times M + M \times N + N
+=
+160 \times 60 + 60 \times 160 + 160
+=
+19,360
+\]
+
+となります。
+
+この例では、二層モデルにすることで、
+パラメータ数を少なくできていることがわかります。
+
+\begin{tcolorbox}[title=パラメータ数の比較]
+
+1層モデルでは、
+
+\[
+N \times N + N
+\]
+
+個のパラメータを持ちます。
+
+二層モデルでは、
+
+\[
+N \times M + M \times N + N
+\]
+
+個のパラメータを持ちます。
+
+特に $M$ を $N$ より小さく設定すると、
+語彙数が大きい場合でも、パラメータ数を抑えることができます。
+
+\end{tcolorbox}
+
+ただし、二層にする目的は、
+単にパラメータ数を減らすことだけではありません。
+
+1層目で文字を $M$ 次元のベクトルに変換することで、
+各文字をより小さな特徴量として表現できるようになります。
+
+次の節では、この1層目の働きをもう少し詳しく見ていきます。
+
+\subsection{埋め込み層}
+
+一層目は one-hot ベクトルが入力されるため、
+各重みパラメータは特定の文字に対応しています。
+
+改めて、one-hot ベクトルを思い出してみましょう。
+
+例えば、
+
+\[
+[0,0,1,0,0,\cdots]
+\]
+
+のように、1つだけが1で、それ以外はすべて0になっています。
+
+このベクトルが全結合層に入力されると、
+1が入力されている列の重みだけが出力に反映されます。
+重み行列の3列目だけが選択されます。
+その結果、出力される $M$ 次元ベクトルは、
+
+\[
+\begin{bmatrix}
+w_{13}\\
+w_{23}\\
+\vdots\\
+w_{M3}
+\end{bmatrix}
+\]
+
+つまり、入力された文字に対応する重みパラメータだけが選択され、
+その値がそのまま出力として取り出されることになります。
+
+なので、各語彙に対応する特徴を持つベクトルを含むテーブルとして表現してみましょう。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\linewidth]{chapters/06_embed_model/figures/埋め込みテーブル.png}
+\caption{埋め込みテーブル}
+\end{figure}
+
+各行がそれぞれの語彙に対応しており、
+語彙の情報を $M$ 次元のベクトルとして表現していると考えることができます。
+
+テーブルの中には数値が格納されていますが、
+これらは人間が設定するものではありません。
+
+この値は学習時に調整されるパラメータであり、
+モデルは予測精度が高くなるように自動的に更新していきます。
+
+その結果、語彙に関する情報がこのテーブルの中に埋め込まれていくことになります。
+
+埋め込み層（Embedding Layer）は、
+このテーブルを保持し、
+与えられた語彙のインデックスに対応するベクトルを取り出して出力する層です。
+
+以下は、埋め込み層の挙動を表しています。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{chapters/06_embed_model/figures/埋め込み層の挙動.png}
+\caption{埋め込み層の挙動}
+\end{figure}
+
+PyTorchでは、埋め込み層は \texttt{nn.Embedding} を使って実装できます。
+
+\begin{lstlisting}[language=Python]
+vocab_size = len(chars)
+M = 60
+
+embedding = nn.Embedding(
+    num_embeddings=vocab_size,
+    embedding_dim=M
+)
+
+idx = torch.tensor([3, 10, 55])
+output = embedding(idx)
+
+print(output.shape)
+\end{lstlisting}
+
+\subsection{埋め込みを使った文字予測モデル}
+
+二層モデルの一層目を埋め込み層に置き換えすると、以下のモデルになります。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\linewidth]{chapters/06_embed_model/figures/埋め込みモデル.png}
+\caption{埋め込みモデル}
+\end{figure}
+
+
+一見すると新しいモデルに見えますが、
+実際には先ほどの二層モデルと本質的には同じです。
+
+二層モデルの一層目の全結合層では、
+入力された語彙に対応する重みベクトルを取り出しているだけでした。
+
+そこで、その重み行列を埋め込みテーブルとして保持し、
+対応するベクトルを直接取得するようにしたものが埋め込み層です。
+
+\begin{lstlisting}[language=Python]
+
+class EmbeddingModel(nn.Module)
+
+    def __init__(self):
+        super().__init__()
+        self.token_embedding_table = nn.Embedding(vocab_size, M)
+        self.lm_head = nn.Linear(M, vocab_size)
+
+    def forward(self, idx, targets=None):
+
+        tok_emb = self.token_embedding_table(idx) # (B,T,C)
+        logits = self.lm_head(tok_emb) # (B,T,vocab_size)
+
+        if targets is None:
+            ...
+        return logits, loss
+
+    def generate(self, idx, max_new_tokens):
+        ...
+        return idx
+\end{lstlisting}

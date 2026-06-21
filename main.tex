@@ -1,0 +1,90 @@
+% !TeX program = lualatex
+
+\documentclass[12pt]{book}
+\usepackage[top=25truemm,bottom=25truemm,left=25truemm,right=25truemm]{geometry}
+
+% --- 日本語対応 ---
+\usepackage{luatexja}
+\usepackage{luatexja-fontspec}
+
+% --- 数式 ---
+\usepackage{amsmath,amssymb}
+
+% --- 画像 ---
+\usepackage{graphicx}
+
+% --- リンク ---
+\usepackage{hyperref}
+\usepackage{titlesec}
+
+% --- 段落先頭の字下げを無効化 ---
+\setlength{\parindent}{1em}
+
+% --- 見出し間隔 ---
+\titlespacing*{\section}{0pt}{0.8\baselineskip}{0.4\baselineskip}
+\titlespacing*{\subsection}{0pt}{0.6\baselineskip}{0.3\baselineskip}
+
+% --- 囲み　---
+\usepackage{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{positioning,calc, arrows.meta}
+
+% --- グラフ ---
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{float}
+
+% --- コードブロック ---
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{codeframe}{RGB}{220,220,220}
+\definecolor{codecomment}{RGB}{0,128,96}
+\definecolor{codekeyword}{RGB}{0,0,180}
+\definecolor{codestring}{RGB}{163,21,21}
+
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\small,
+  commentstyle=\color{codecomment},
+  keywordstyle=\color{codekeyword}\bfseries,
+  stringstyle=\color{codestring},
+  frame=single,
+  rulecolor=\color{codeframe},
+  breaklines=true,
+  breakatwhitespace=true,
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true,
+  tabsize=4
+}
+
+\title{LLMをゼロから作成}
+\author{島袋 祐介}
+\date{\today}
+
+\begin{document}
+
+\frontmatter
+\maketitle
+\tableofcontents
+\input{chapters/00_preface/index}
+\input{chapters/01_about_this_book/index}
+
+\mainmatter
+
+\input{chapters/02_preparation/index}
+\input{chapters/03_simple_model/index}
+\input{chapters/04_simple_model_training/index}
+\input{chapters/05_backward_propagation/index}
+\input{chapters/06_embed_model/index}
+\input{chapters/07_attention_model/index}
+\input{chapters/08_positional_encoding/index}
+\input{chapters/09_multihead_attention/index}
+\input{chapters/10_feed_forward/index}
+\input{chapters/11_skip_connection/index}
+\input{chapters/12_normalization/index}
+
+
+\end{document}

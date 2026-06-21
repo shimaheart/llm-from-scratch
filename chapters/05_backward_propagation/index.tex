@@ -1,0 +1,1357 @@
+\chapter{重みパラメータを調整する方法}
+
+前章では、学習の全体像を学びました。
+この章では「パラメータを調整」を具体的に紐解いていきます。
+
+\section{パラメータを調整するためのステップ}
+まず始めに、適切なパラメータの調整とは何か考えていきます。
+前章では損失関数を物差しとして定義しました。
+
+適切なパラメータを調整とは、
+
+\begin{tcolorbox}[title=学習の目的]
+
+学習の目的は、
+重みパラメータを調整して、
+損失関数の値をできるだけ小さくすることです。
+
+\end{tcolorbox}
+
+
+損失関数の値を小さくすることであります。
+
+では、小さくするためにはどうしたらいいか考えてみましょう。
+
+ここでは、分かりやすい例として、
+2つの重みパラメータ $w_1, w_2$ からなるモデルを考えます。
+
+このとき、損失関数 $L$ は次のように表すことができます。
+
+\[
+L(w_1, w_2)
+\]
+
+これは、損失関数の値が、
+重みパラメータ $w_1, w_2$ の値に依存していることを示しています。
+
+\subsection{全ての組み合わせを確認する方法}
+強引に重みパラメータの全ての値のパターンを計算して、
+損失関数が小さくなるパターンを見つける方法を考えてみましょう。
+
+以下の図では、
+横方向と縦方向が重みパラメータの値を表し、
+色がそのときの損失関数の値を表しています。
+つまり、色を見ることで、
+どの重みパラメータの組み合わせで損失関数が小さくなるかを確認できます。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.3\linewidth]{chapters/05_backward_propagation/figures/全ての重みパラメータのパターンを探索.png}
+\caption{全ての重みパラメータのパターンを探索するイメージ}
+\end{figure}
+
+さらに、重みパラメータが増えると、
+
+\[
+1000 \times 1000 \times \cdots \times 1000
+\]
+
+のように、確認しなければならない組み合わせ数が急激に増えていきます。
+
+ニューラルネットワークでは、非常に多くの重みパラメータを扱うため、
+全ての組み合わせを試す方法は現実的ではありません。
+\subsection{毎回調整しながら進む方法}
+
+ここで、隕石が落ちた跡地に立っている場面をイメージしてください。
+
+クレーターの中心部分が最も低くなっており、
+外側に行くほど地面が高くなっているとします。
+
+斜面に立つと、
+「どちらに進めばより下に行けるか」
+という傾きを感じることができます。
+この傾き（勾配）が最も急な方向に少しずつ進んでいけば、
+クレーターの中心部分へ近づいていくことができます。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.3\linewidth]{chapters/05_backward_propagation/figures/勾配降下による探索.png}
+\caption{勾配を降下するイメージ}
+\end{figure}
+
+上の図では、
+ランダムに選んだ初期位置から出発し、
+勾配が急な方向へ少しずつ移動している様子を表しています。
+
+このように、
+全ての組み合わせを試さなくても、
+勾配を利用して効率的に損失関数の小さい場所を探索することができます。
+
+ニューラルネットワークの学習では、
+この考え方を利用してパラメータを更新していきます。
+
+\subsection{勾配の計算方法}
+ここでは、「どちらに進めばより下に行けるか」を数理的な原理に落とし込みます。
+
+まず、以下の点から始めましょう。  
+（点の位置のクレーターに立っていることをイメージしてください。）
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.3\linewidth]{chapters/05_backward_propagation/figures/等高線図.png}
+\caption{$w_1, w_2$ に対する損失関数 $L$ の等高線図}
+\end{figure}
+
+この地点を、横方向（$w_1$方向）と縦方向（$w_2$方向）に切った断面を見てみましょう。
+
+\begin{figure}[H]
+\centering
+
+\begin{minipage}{0.45\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{chapters/05_backward_propagation/figures/x方向にスライス.png}
+    \caption{$w_1$ vs $L$}
+\end{minipage}
+\hfill
+\begin{minipage}{0.45\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{chapters/05_backward_propagation/figures/y方向にスライス.png}
+    \caption{$w_2$ vs $L$}
+\end{minipage}
+
+\end{figure}
+
+上のグラフに点を通る接線の傾きを理論的に計算することができます。
+\begin{tcolorbox}[title=接線の傾き]
+
+左図の接線の傾きは、損失関数 $L$ を $w_1$ に対して微分したものになります。
+以下で表現されます。
+\[
+\frac{\partial L}{\partial w_1}
+\]
+
+同じく、右図の接線の傾きは、損失関数 $L$ を $w_2$ に対して微分したものになります。
+以下で表現されます。
+\[
+\frac{\partial L}{\partial w_2}
+\]
+
+$\partial$ は偏微分を表しており、
+「他の変数を固定したまま、
+ある変数だけを動かしたときの変化率」を意味します。
+\end{tcolorbox}
+例えば、
+\[
+(w_1, w_2) = (2, -3)
+\]
+の位置で、
+
+\[
+\frac{\partial L}{\partial w_1} = 4,
+\qquad
+\frac{\partial L}{\partial w_2} = -6
+\]
+
+の場合を考えてみましょう。
+
+このとき、
+$w_1$ を少し変化させると、損失関数 $L$ はおおよそ「$4$ の割合」で変化します。
+一方で、$w_2$ を少し変化させると、損失関数 $L$ はおおよそ「$-6$ の割合」で変化します。
+
+つまり、
+
+\begin{itemize}
+    \item $w_1$ を正の方向に変化させると、損失関数 $L$ は増加する
+    \item $w_2$ を正の方向に変化させると、損失関数 $L$ は減少する
+\end{itemize}
+
+ということが分かります。
+
+\begin{tcolorbox}[title=損失関数を小さくする方向]
+
+損失関数を小さくしたい場合は、
+傾きとは反対方向にパラメータを動かします。
+
+\begin{itemize}
+    \item 傾きが正の場合 $\rightarrow$ パラメータを負の方向へ動かす
+    \item 傾きが負の場合 $\rightarrow$ パラメータを正の方向へ動かす
+\end{itemize}
+
+\end{tcolorbox}
+
+\subsection{勾配降下法}
+傾きを計算できると、各パラメータを増加または減少させるべきか、把握することができます。
+この原理を使って、適切な方向にパラメータを自動調整する方法を紹介します。
+
+これを数理的に表現したものが、以下の更新式です。
+
+\begin{tcolorbox}[title=勾配降下法（Gradient Descent）]
+
+パラメータ $w$ は、
+損失関数 $L$ が減少する方向へ更新します。
+
+\[
+w \longrightarrow
+w - \eta \frac{\partial L}{\partial w}
+\]
+
+\begin{itemize}
+    \item $\frac{\partial L}{\partial w}$ ：損失関数の傾き
+    \item $\eta$ ：学習率（どれくらい動かすか）
+\end{itemize}
+
+傾きが正であれば負方向へ、
+傾きが負であれば正方向へ動くことで、
+損失関数を小さくしていきます。
+
+\end{tcolorbox}
+
+\begin{lstlisting}[language=Python]
+import torch
+
+# ===== パラメータ =====
+x = torch.tensor(3.0, requires_grad=True)
+y = torch.tensor(-4.0, requires_grad=True)
+
+# ===== 学習率 =====
+learning_rate = 0.1
+
+# ===== 勾配降下法 =====
+for step in range(20):
+
+    # 損失関数
+    L = x**2 + y**2
+
+    # 勾配の計算
+    L.backward()
+
+    # パラメータ更新
+    with torch.no_grad():
+        x -= learning_rate * x.grad
+        y -= learning_rate * y.grad
+
+    # 勾配を初期化
+    x.grad.zero_()
+    y.grad.zero_()
+
+    print(
+        f"step={step:02d}",
+        f"x={x.item():.4f}",
+        f"y={y.item():.4f}",
+        f"L={L.item():.4f}"
+    )
+\end{lstlisting}
+\section{逆伝播法}
+
+これまでの説明で、微分が計算できれば、勾配降下法を用いて、パラメータを適切な方向に調整できるとわかりました。
+ここでは、損失関数をパラメータに対してどのように微分するのかを説明します。
+
+損失関数の表現を思い出しましょう。
+N個のデータペアの損失を同時に計算して平均を取った表現になっており、
+$p_n$ は正解の文字に対応する出力確率（ソフトマックス出力のうち正解の要素）になります。
+
+\[
+L =
+\frac{1}{N}
+\left(
+-\log(p_1)
+-\log(p_2)
+-\cdots
+-\log(p_N)
+\right)
+\]
+
+上記の $p_n$ はニューラルネットワークからの出力であり、
+微分を取りたいパラメータと複雑に依存しています。
+例えば、重みやバイアスを少し変えると、
+その影響は次の順番で伝わります。
+
+\[
+\text{重み・バイアス}
+\rightarrow
+z
+\rightarrow
+p
+\rightarrow
+L
+\]
+
+つまり、重みやバイアスを変えると、
+まず $z$ が変わり、
+次に $p$ が変わり、
+最後に損失関数 $L$ が変わります。
+
+そのため、
+
+\[
+\frac{\partial L}{\partial w_{ij}},
+\quad
+\frac{\partial L}{\partial b_j}
+\]
+
+を直接考えるのではなく、
+途中の変化を一つずつ見ていきます。
+
+\[
+\text{重み・バイアスを変える}
+\rightarrow
+z \text{ が変わる}
+\rightarrow
+p \text{ が変わる}
+\rightarrow
+L \text{ が変わる}
+\]
+
+このように、変化のつながりを分解して考える方法が、
+逆伝播法の基本的な考え方です。
+
+\subsection{変化率の計算の一般化}
+
+これまで見てきた微分計算には、
+共通したルールがあります。
+
+ニューラルネットワークでは、
+一つのパラメータが複数の計算で利用されるため、
+その影響は複数の経路を通って
+最終的な出力や損失関数へ伝わります。
+
+ここでは、その一般的なルールを確認します。
+
+
+\begin{tcolorbox}[title=計算グラフ上での微分ルール]
+ここで、$a$ は重みやバイアスなどのパラメータを示します。
+一般的なシナリオを考えるため、
+何かしらの処理を経てノードにたどり着く状況を考えます。
+$a$ に対する処理を関数 $g_j$ で表現すると、以下のようになります。
+
+\begin{center}
+\begin{tikzpicture}[
+    every node/.style={font=\small},
+    op/.style={circle, draw, minimum size=0.9cm}
+]
+
+\node (g1) {$g_1(a)$};
+\node[below=0.8cm of g1] (g2) {$g_2(a)$};
+\node[below=0.8cm of g2] (dots) {$\vdots$};
+\node[below=0.8cm of dots] (gn) {$g_n(a)$};
+
+\node[op, right=3cm of g2] (f) {$f$};
+\node[right=2cm of f] (c) {$h$};
+
+\draw[->] (g1) -- (f);
+\draw[->] (g2) -- (f);
+\draw[->] (gn) -- (f);
+
+\draw[->] (f) -- (c);
+
+\end{tikzpicture}
+\end{center}
+
+$a$ を少し変化させると、その影響は
+$g_1(a)$、$g_2(a)$、$\ldots$、$g_n(a)$ を通じて
+$h$ に伝わります。
+
+そのため、
+
+\[
+\frac{\partial h}{\partial a}
+=
+\frac{\partial h}{\partial g_1}
+\frac{\partial g_1}{\partial a}
++
+\frac{\partial h}{\partial g_2}
+\frac{\partial g_2}{\partial a}
++
+\cdots
++
+\frac{\partial h}{\partial g_n}
+\frac{\partial g_n}{\partial a}
+\]
+
+となります。$f$が明示的に与えられているため、$\frac{\partial h}{\partial g_j}$の部分は、以下の表現で具体的に計算を行うことができます。
+\[
+\frac{\partial h}{\partial g_j} = \frac{\partial f}{\partial g_j}
+\]
+\end{tcolorbox}
+
+上記の
+\[
+\frac{\partial f}{\partial g_j}
+\]
+は、$f$ と $g_j$ が直接つながっているため、
+これまで説明した足し算ノードや掛け算ノードの微分を用いて具体的に計算できます。
+
+一方、
+\[
+\frac{\partial g_j}{\partial a}
+\]
+についても、$g_j$ と $a$ の間にさらに演算ノードが存在する場合があります。
+
+その場合は、
+\[
+\frac{\partial g_j}{\partial a}
+\]
+をさらに分解し、同じルールを適用して計算します。
+
+つまり、計算グラフを入力側へたどりながら、
+
+\begin{itemize}
+    \item 同じ経路上では変化率を掛ける
+    \item 分岐した経路では変化率を足し合わせる
+\end{itemize}
+
+というルールを繰り返し適用することで、
+最終的な微分を求めることができます。
+
+\subsection{足し算と掛け算ノードの変化率}
+以下のようなシンプルな例を考えてみましょう。
+
+$b$は$a$に依存せずに、演算ノードは足し算の場合です。
+\begin{center}
+\begin{tikzpicture}[
+    every node/.style={font=\small},
+    op/.style={circle, draw, minimum size=0.9cm}
+]
+
+\node (g) {$g(a)$};
+\node[below=1.2cm of g] (b) {$b$};
+
+\node[op, right=2.0cm of g] (sum) {$+$};
+\node[right=2.0cm of sum] (c) {$h$};
+
+\draw[->] (g) -- (sum);
+\draw[->] (b) -- (sum);
+\draw[->] (sum) -- (c);
+
+\end{tikzpicture}
+\end{center}
+
+$a$ を変化させたとき、
+$h$ の変化に寄与するのは $g(a)$ を通る経路だけです。
+
+そのため、
+
+\[
+\frac{\partial h}{\partial a}
+=
+\frac{\partial h}{\partial g}
+\frac{\partial g}{\partial a}
+\]
+
+となります。
+
+
+ここで、
+
+\[
+h = g(a) + b
+\]
+
+であるため、足し算ノードの微分より、
+
+\[
+\frac{\partial h}{\partial g}
+=
+1
+\]
+
+となります。
+
+したがって、
+
+\[
+\frac{\partial h}{\partial a}
+=
+\frac{\partial g}{\partial a}
+\]
+となります。
+
+つまり、足し算ノードでは変化率はそのまま伝わります。
+
+同じく、掛け算のケースも考えてみましょう。
+
+\begin{center}
+\begin{tikzpicture}[
+    every node/.style={font=\small},
+    op/.style={circle, draw, minimum size=0.9cm}
+]
+
+\node (g) {$g(a)$};
+\node[below=1.2cm of g] (b) {$b$};
+
+\node[op, right=2.0cm of g] (mul) {$\times$};
+\node[right=2.0cm of mul] (c) {$h$};
+
+\draw[->] (g) -- (mul);
+\draw[->] (b) -- (mul);
+\draw[->] (mul) -- (c);
+
+\end{tikzpicture}
+\end{center}
+
+先ほどと同様に、
+
+\[
+\frac{\partial h}{\partial a}
+=
+\frac{\partial h}{\partial g}
+\frac{\partial g}{\partial a}
+\]
+
+となります。
+
+ここで、
+
+\[
+h = g(a)b
+\]
+
+を $g$ で微分すると、
+
+\[
+\frac{\partial h}{\partial g}
+=
+b
+\]
+
+となります。
+
+したがって、
+
+\[
+\frac{\partial h}{\partial a}
+=
+b
+\frac{\partial g}{\partial a}
+\]
+
+となります。
+
+つまり、掛け算ノードでは、反対側の入力値を掛けたものが変化率として伝わります。
+
+\begin{tcolorbox}[title=足し算ノードと掛け算ノードの変化率]
+
+足し算ノード
+
+\[
+h=g+b
+\]
+
+の場合、
+
+\[
+\frac{\partial h}{\partial g}=1
+\]
+
+となり、変化率はそのまま伝わります。
+
+掛け算ノード
+
+\[
+h=gb
+\]
+
+の場合、
+
+\[
+\frac{\partial h}{\partial g}=b
+\]
+
+となり、反対側の入力値を掛けた変化率が伝わります。
+
+\end{tcolorbox}
+
+
+\subsection{全結合層＋ソフトマックスの場合}
+
+前に作成した全結合層＋ソフトマックス層のモデルを思い出しましょう。
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=1.6cm,
+    every node/.style={font=\small},
+    sum/.style={circle, draw, minimum size=0.9cm}
+]
+
+% ===== 入力（n個） =====
+\node (x1) {$x_1$};
+\node[below=of x1] (x2) {$x_2$};
+\node[below=of x2] (xdots) {$\vdots$};
+\node[below=of xdots] (xn) {$x_n$};
+
+% ===== 出力側の和ノード（m個） =====
+\node[sum, right=6.0cm of x1] (sum1) {$+$};
+\node[sum, right=6.0cm of x2] (sum2) {$+$};
+\node[right=6.0cm of xdots] (sumdots) {$\vdots$};
+\node[sum, right=6.0cm of xn] (summ) {$+$};
+
+% ===== softmax =====
+\node[
+    rectangle,
+    draw,
+    minimum width=1cm,
+    minimum height=7.0cm
+] (softmax) at ($(sum1)!0.5!(summ)+(4.5,0)$) {softmax};
+
+% ===== y（m個） =====
+\node[right=8cm of sum1] (y1) {$y_1$};
+\node[right=8cm of sum2] (y2) {$y_2$};
+\node[right=8cm of sumdots] (ydots) {$\vdots$};
+\node[right=8cm of summ] (ym) {$y_m$};
+
+% ===== バイアス =====
+\node[above left=0.5cm and 0.2cm of sum1] (b1) {$b_1$};
+\node[below left=0.5cm and 0.2cm of sum2] (b2) {$b_2$};
+\node[above left=0.8cm and 0.2cm of summ] (bm) {$b_m$};
+
+% ===== エッジ =====
+\draw[->] (x1) -- node[pos=0.35, above] {$w_{11}$} (sum1);
+\draw[->] (x2) -- node[pos=0.35, below] {$w_{12}$} (sum1);
+\draw[->] (xn) -- node[pos=0.35, below] {$w_{1n}$} (sum1);
+
+\draw[->] (x1) -- node[pos=0.35, above] {$w_{21}$} (sum2);
+\draw[->] (x2) -- node[pos=0.5, below] {$w_{22}$} (sum2);
+\draw[->] (xn) -- node[pos=0.35, below] {$w_{2n}$} (sum2);
+
+\draw[->] (x1) -- node[pos=0.15, above] {$w_{m1}$} (summ);
+\draw[->] (x2) -- node[pos=0.15, below] {$w_{m2}$} (summ);
+\draw[->] (xn) -- node[pos=0.35, below] {$w_{mn}$} (summ);
+
+% ===== バイアス =====
+\draw[->] (b1) -- (sum1);
+\draw[->] (b2) -- (sum2);
+\draw[->] (bm) -- (summ);
+
+% ===== softmaxへの接続 =====
+\draw[->] (sum1.east) -- (softmax.west |- sum1.east);
+\draw[->] (sum2.east) -- (softmax.west |- sum2.east);
+\draw[->] (summ.east) -- (softmax.west |- summ.east);
+
+% ===== softmaxから出力 =====
+\draw[->] (softmax.east |- y1.west) -- (y1.west);
+\draw[->] (softmax.east |- y2.west) -- (y2.west);
+\draw[->] (softmax.east |- ym.west) -- (ym.west);
+
+\end{tikzpicture}
+\caption{入力 $x$ から出力 $y$ までの全結合層とソフトマックスの構成}
+\end{figure}
+
+特定の重みパラメータから出力までの影響の伝わり方を見てみましょう。
+
+例えば、$w_{1,2}$ が $y_4$ に与える影響を考えることができます。
+もちろん、選ぶ重みパラメータや出力は任意であり、
+一般の場合を考えるために、重みパラメータを $w_{ji}$、
+出力を $y_k$ と表現します。
+\begin{tcolorbox}[title=$w_{ji}$ から $y_k$ までの経路]
+ここで、$w_{ji}$ から $y_k$ に繋がる経路だけを見ると、
+計算は以下のように表現できます。
+
+\begin{center}
+\begin{tikzpicture}[
+    every node/.style={font=\small},
+    op/.style={circle, draw, minimum size=0.9cm}
+]
+
+% main nodes
+\node (w) {$w_{ji}$};
+\node[op, right=1.8cm of w] (mul) {$\times$};
+\node[op, right=2.0cm of mul] (sum) {$+$};
+\node[right=1.8cm of sum] (z) {$z_j$};
+\node[op, right=1.8cm of z] (softmax) {softmax};
+\node[right=2.0cm of softmax] (y) {$y_k$};
+
+% x input
+\node[above left=0.9cm and 0.9cm of mul] (x) {$x_i$};
+
+% main arrows
+\draw[->] (w) -- (mul);
+\draw[->] (x) -- (mul);
+\draw[->] (mul) -- (sum);
+\draw[->] (sum) -- (z);
+\draw[->] (z) -- (softmax);
+\draw[->] (softmax) -- (y);
+
+% ===== other inputs to + =====
+\node[above left=0.35cm and 1.2cm of sum] (sumin1) {};
+\node[above left=0.75cm and 1.2cm of sum] (sumin2) {};
+\node[below left=0.75cm and 1.2cm of sum] (sumin3) {};
+\node[below left=0.35cm and 1.2cm of sum] (sumin4) {};
+
+\draw[->] (sumin1) -- (sum);
+\draw[->] (sumin2) -- (sum);
+\draw[->] (sumin3) -- (sum);
+\draw[->] (sumin4) -- (sum);
+
+\node at ($(sumin1)!0.5!(sumin2)$) {$\vdots$};
+\node at ($(sumin3)!0.5!(sumin4)$) {$\vdots$};
+
+% ===== other inputs to softmax =====
+\node[above left=0.35cm and 1.2cm of softmax] (softin1) {};
+\node[above left=0.75cm and 1.2cm of softmax] (softin2) {};
+\node[below left=0.75cm and 1.2cm of softmax] (softin3) {};
+\node[below left=0.35cm and 1.2cm of softmax] (softin4) {};
+
+\draw[->] (softin1) -- (softmax);
+\draw[->] (softin2) -- (softmax);
+\draw[->] (softin3) -- (softmax);
+\draw[->] (softin4) -- (softmax);
+
+\node at ($(softin1)!0.5!(softin2)$) {$\vdots$};
+\node at ($(softin3)!0.5!(softin4)$) {$\vdots$};
+
+% ===== other outputs from softmax =====
+\node[above right=0.35cm and 1.2cm of softmax] (softout1) {};
+\node[above right=0.75cm and 1.2cm of softmax] (softout2) {};
+\node[below right=0.75cm and 1.2cm of softmax] (softout3) {};
+\node[below right=0.35cm and 1.2cm of softmax] (softout4) {};
+
+\draw[->] (softmax) -- (softout1);
+\draw[->] (softmax) -- (softout2);
+\draw[->] (softmax) -- (softout3);
+\draw[->] (softmax) -- (softout4);
+
+\node at ($(softout1)!0.5!(softout2)$) {$\vdots$};
+\node at ($(softout3)!0.5!(softout4)$) {$\vdots$};
+
+\end{tikzpicture}
+\end{center}
+\end{tcolorbox}
+
+上記では、$w_{ji}$ から $y_j$ までの間に、
+
+\begin{itemize}
+    \item 掛け算ノード
+    \item 足し算ノード
+    \item softmaxノード
+\end{itemize}
+
+が存在しています。
+
+そのため、$w_{ji}$ を少し変化させたときに、
+最終的な出力 $y_j$ がどの程度変化するかを考えるには、
+
+\begin{enumerate}
+    \item 掛け算の結果がどの程度変化するか
+    \item その変化が足し算の結果にどの程度伝わるか
+    \item さらにその変化が softmax の出力にどの程度伝わるか
+\end{enumerate}
+
+を順番に考える必要があります。
+
+この考え方を数式で表すと、
+
+\[
+\frac{\partial y_k}{\partial w_{ji}}
+=
+(\text{softmaxの変化率})
+\times
+(\text{足し算の変化率})
+\times
+(\text{掛け算の変化率})
+\]
+
+となります。
+
+前のセクションの通りに計算すると、以下となります。
+\[
+\text{足し算の変化率} = 1, \quad \text{掛け算の変化率} = x_i
+\]
+
+そして、softmaxの変化率は以下の通りになります。
+（計算過程は省略）
+\begin{tcolorbox}[title=softmaxの微分]
+
+\[
+\frac{\partial y_k}{\partial z_j}
+=
+\begin{cases}
+y_k(1-y_k) & (j=k)\\
+-y_k y_j & (j\neq k)
+\end{cases}
+\]
+\end{tcolorbox}
+
+ここで、$j=k$ は
+「出力 $y_k$ に対応する入力 $z_k$ を変化させる場合」、
+$j\neq k$ は
+「それ以外の入力 $z_j$ を変化させる場合」
+を表しています。
+
+この結果と、
+前のセクションで求めた足し算・掛け算の変化率を組み合わせると、
+出力 $y_k$ の重みパラメータおよびバイアスに対する変化率を求めることができます。
+
+\[
+\frac{\partial y_k}{\partial w_{ji}}
+=
+\begin{cases}
+y_k(1-y_k)x_i & (j=k)\\
+-y_k y_j x_i & (j\neq k)
+\end{cases}
+\]
+
+\[
+\frac{\partial y_k}{\partial b_{j}}
+=
+\begin{cases}
+y_k(1-y_k) & (j=k)\\
+-y_k y_j  & (j\neq k)
+\end{cases}
+\]
+
+\subsection{損失関数までの微分}
+
+ここまでで、出力 $y_k$ をパラメータ $w_{ji}$ や $b_j$ で微分することができました。
+
+しかし、本当に求めたいのは出力 $y_k$ そのものの微分ではなく、
+損失関数 $L$ のパラメータに対する微分です。
+
+そこで、最後に出力 $y_k$ から損失関数 $L$ までの経路をつなげます。
+
+損失関数の表現を思い出しましょう。
+$N$ 個のデータの損失を計算し、その平均を取ったものでした。
+
+\[
+L =
+\frac{1}{N}
+\left(
+-\log(p_1)
+-\log(p_2)
+-\cdots
+-\log(p_N)
+\right)
+\]
+
+$p_n$ は、$n$ 番目のデータについて、
+正解の文字に対応する出力確率でした。
+
+ただし、正解の文字に対応する出力のインデックスは、
+データごとに異なります。
+
+$n$ 番目のデータの正解インデックスを $c(n)$ と書くと、
+
+\[
+p_n = y_{n, c(n)}
+\]
+
+と表現できます。
+
+例えば、$y_{1, c(1)}$ は、
+1番目のデータにおける正解の文字に対応する出力確率です。
+$c(1)$ は、1番目のデータの正解ラベルを表すインデックスです。
+
+ここで、損失関数は以下の通りに表現できます。
+
+\[
+L =
+\frac{1}{N}
+\left(
+-\log(y_{1, c(1)})
+-\log(y_{2, c(2)})
+-\cdots
+-\log(y_{N, c(N)})
+\right)
+\]
+
+\begin{tcolorbox}[title=$w_{ji}$ から損失関数 $L$ までの経路]
+
+\begin{center}
+\resizebox{\textwidth}{!}{
+\begin{tikzpicture}[
+    every node/.style={font=\scriptsize},
+    op/.style={circle, draw, minimum size=0.68cm},
+    lognode/.style={circle, draw, minimum size=0.82cm},
+    node distance=1.0cm
+]
+
+% =========================
+% data 1
+% =========================
+\begin{scope}[yshift=2.7cm]
+\node (w1) {$w_{ji}$};
+\node[op, right=1.1cm of w1] (mul1) {$\times$};
+\node[op, right=1.15cm of mul1] (sum1) {$+$};
+\node[right=0.9cm of sum1] (z1) {$z_{1, j}$};
+\node[op, right=1.05cm of z1] (softmax1) {softmax};
+\node[right=1.25cm of softmax1] (y1) {$y_{1,c(1)}$};
+
+\node[above left=0.55cm and 0.55cm of mul1] (x1) {$x_{1,i}$};
+
+\draw[->] (w1) -- (mul1);
+\draw[->] (x1) -- (mul1);
+\draw[->] (mul1) -- (sum1);
+\draw[->] (sum1) -- (z1);
+\draw[->] (z1) -- (softmax1);
+\draw[->] (softmax1) -- (y1);
+
+\node[above left=0.25cm and 0.8cm of sum1] (sumin11) {};
+\node[above left=0.55cm and 0.8cm of sum1] (sumin12) {};
+\node[below left=0.55cm and 0.8cm of sum1] (sumin13) {};
+\node[below left=0.25cm and 0.8cm of sum1] (sumin14) {};
+
+\draw[->] (sumin11) -- (sum1);
+\draw[->] (sumin12) -- (sum1);
+\draw[->] (sumin13) -- (sum1);
+\draw[->] (sumin14) -- (sum1);
+
+\node at ($(sumin11)!0.5!(sumin12)$) {$\vdots$};
+\node at ($(sumin13)!0.5!(sumin14)$) {$\vdots$};
+
+\node[above left=0.25cm and 0.8cm of softmax1] (softin11) {};
+\node[above left=0.55cm and 0.8cm of softmax1] (softin12) {};
+\node[below left=0.55cm and 0.8cm of softmax1] (softin13) {};
+\node[below left=0.25cm and 0.8cm of softmax1] (softin14) {};
+
+\draw[->] (softin11) -- (softmax1);
+\draw[->] (softin12) -- (softmax1);
+\draw[->] (softin13) -- (softmax1);
+\draw[->] (softin14) -- (softmax1);
+
+\node at ($(softin11)!0.5!(softin12)$) {$\vdots$};
+\node at ($(softin13)!0.5!(softin14)$) {$\vdots$};
+\end{scope}
+
+% =========================
+% data 2
+% =========================
+\begin{scope}[yshift=0cm]
+\node (w2) {$w_{ji}$};
+\node[op, right=1.1cm of w2] (mul2) {$\times$};
+\node[op, right=1.15cm of mul2] (sum2) {$+$};
+\node[right=0.9cm of sum2] (z2) {$z_{2, j}$};
+\node[op, right=1.05cm of z2] (softmax2) {softmax};
+\node[right=1.25cm of softmax2] (y2) {$y_{2,c(2)}$};
+
+\node[above left=0.55cm and 0.55cm of mul2] (x2) {$x_{2,i}$};
+
+\draw[->] (w2) -- (mul2);
+\draw[->] (x2) -- (mul2);
+\draw[->] (mul2) -- (sum2);
+\draw[->] (sum2) -- (z2);
+\draw[->] (z2) -- (softmax2);
+\draw[->] (softmax2) -- (y2);
+
+\node[above left=0.25cm and 0.8cm of sum2] (sumin21) {};
+\node[above left=0.55cm and 0.8cm of sum2] (sumin22) {};
+\node[below left=0.55cm and 0.8cm of sum2] (sumin23) {};
+\node[below left=0.25cm and 0.8cm of sum2] (sumin24) {};
+
+\draw[->] (sumin21) -- (sum2);
+\draw[->] (sumin22) -- (sum2);
+\draw[->] (sumin23) -- (sum2);
+\draw[->] (sumin24) -- (sum2);
+
+\node at ($(sumin21)!0.5!(sumin22)$) {$\vdots$};
+\node at ($(sumin23)!0.5!(sumin24)$) {$\vdots$};
+
+\node[above left=0.25cm and 0.8cm of softmax2] (softin21) {};
+\node[above left=0.55cm and 0.8cm of softmax2] (softin22) {};
+\node[below left=0.55cm and 0.8cm of softmax2] (softin23) {};
+\node[below left=0.25cm and 0.8cm of softmax2] (softin24) {};
+
+\draw[->] (softin21) -- (softmax2);
+\draw[->] (softin22) -- (softmax2);
+\draw[->] (softin23) -- (softmax2);
+\draw[->] (softin24) -- (softmax2);
+
+\node at ($(softin21)!0.5!(softin22)$) {$\vdots$};
+\node at ($(softin23)!0.5!(softin24)$) {$\vdots$};
+\end{scope}
+
+% =========================
+% data N
+% =========================
+\begin{scope}[yshift=-3.7cm]
+\node (wN) {$w_{ji}$};
+\node[op, right=1.1cm of wN] (mulN) {$\times$};
+\node[op, right=1.15cm of mulN] (sumN) {$+$};
+\node[right=0.9cm of sumN] (zN) {$z_{N, j}$};
+\node[op, right=1.05cm of zN] (softmaxN) {softmax};
+\node[right=1.25cm of softmaxN] (yN) {$y_{N,c(N)}$};
+
+\node[above left=0.55cm and 0.55cm of mulN] (xN) {$x_{N,i}$};
+
+\draw[->] (wN) -- (mulN);
+\draw[->] (xN) -- (mulN);
+\draw[->] (mulN) -- (sumN);
+\draw[->] (sumN) -- (zN);
+\draw[->] (zN) -- (softmaxN);
+\draw[->] (softmaxN) -- (yN);
+
+\node[above left=0.25cm and 0.8cm of sumN] (suminN1) {};
+\node[above left=0.55cm and 0.8cm of sumN] (suminN2) {};
+\node[below left=0.55cm and 0.8cm of sumN] (suminN3) {};
+\node[below left=0.25cm and 0.8cm of sumN] (suminN4) {};
+
+\draw[->] (suminN1) -- (sumN);
+\draw[->] (suminN2) -- (sumN);
+\draw[->] (suminN3) -- (sumN);
+\draw[->] (suminN4) -- (sumN);
+
+\node at ($(suminN1)!0.5!(suminN2)$) {$\vdots$};
+\node at ($(suminN3)!0.5!(suminN4)$) {$\vdots$};
+
+\node[above left=0.25cm and 0.8cm of softmaxN] (softinN1) {};
+\node[above left=0.55cm and 0.8cm of softmaxN] (softinN2) {};
+\node[below left=0.55cm and 0.8cm of softmaxN] (softinN3) {};
+\node[below left=0.25cm and 0.8cm of softmaxN] (softinN4) {};
+
+\draw[->] (softinN1) -- (softmaxN);
+\draw[->] (softinN2) -- (softmaxN);
+\draw[->] (softinN3) -- (softmaxN);
+\draw[->] (softinN4) -- (softmaxN);
+
+\node at ($(softinN1)!0.5!(softinN2)$) {$\vdots$};
+\node at ($(softinN3)!0.5!(softinN4)$) {$\vdots$};
+\end{scope}
+
+% dots between data 2 and data N
+\node at ($(y2)+(0,-1.25cm)$) {$\vdots$};
+
+% =========================
+% -log/N nodes
+% =========================
+\node[lognode, right=1.2cm of y1] (log1) {$-\frac{\log}{N}$};
+\node[lognode, right=1.2cm of y2] (log2) {$-\frac{\log}{N}$};
+\node[lognode, right=1.2cm of yN] (logN) {$-\frac{\log}{N}$};
+
+\draw[->] (y1) -- (log1);
+\draw[->] (y2) -- (log2);
+\draw[->] (yN) -- (logN);
+
+% =========================
+% final sum
+% =========================
+\node[op, right=1.6cm of log2] (lossSum) {$+$};
+\node[right=1.0cm of lossSum] (L) {$L$};
+
+\draw[->] (log1) -- (lossSum);
+\draw[->] (log2) -- (lossSum);
+\draw[->] (logN) -- (lossSum);
+\draw[->] (lossSum) -- (L);
+
+\node at ($(log2)!0.5!(logN)$) {$\vdots$};
+
+\end{tikzpicture}
+}
+\end{center}
+\end{tcolorbox}
+
+
+ここで、損失関数 $L$ は、すべてのデータの損失を平均したものです。
+そのため、$w_{ji}$ を少し変化させると、
+各データの正解クラスに対応する出力確率
+$y_{1,c(1)}, y_{2,c(2)}, \ldots, y_{N,c(N)}$
+がそれぞれ変化します。
+
+したがって、$L$ の $w_{ji}$ に対する微分は、
+それぞれのデータから来る変化を足し合わせたものになります。
+
+\[
+\frac{\partial L}{\partial w_{ji}}
+=
+\frac{\partial L}{\partial y_{1,c(1)}}
+\frac{\partial y_{1,c(1)}}{\partial w_{ji}}
++
+\frac{\partial L}{\partial y_{2,c(2)}}
+\frac{\partial y_{2,c(2)}}{\partial w_{ji}}
++
+\cdots
++
+\frac{\partial L}{\partial y_{N,c(N)}}
+\frac{\partial y_{N,c(N)}}{\partial w_{ji}}
+\]
+
+\begin{tcolorbox}[title=損失関数のパラメータに対する微分]
+
+softmax と交差エントロピーの微分を整理すると、
+重みとバイアスに対する損失関数の微分は次の形になります。
+
+\[
+\frac{\partial L}{\partial w_{ji}}
+=
+\frac{1}{N}
+\sum_{n=1}^{N}
+\left(
+y_{n,j}-t_{n,j}
+\right)
+x_{n,i}
+\]
+
+\[
+\frac{\partial L}{\partial b_j}
+=
+\frac{1}{N}
+\sum_{n=1}^{N}
+\left(
+y_{n,j}-t_{n,j}
+\right)
+\]
+
+ここで、
+
+\[
+t_{n,j}
+=
+\begin{cases}
+1 & (j=c(n))\\
+0 & (j\neq c(n))
+\end{cases}
+\]
+
+は、$n$ 番目のデータの正解ラベルを one-hot 表現したものです。
+
+\end{tcolorbox}
+
+\section{全結合層＋ソフトマックスのモデルを学習}
+
+\subsection{モデルクラスを組み立てる}
+
+ここまで手作業で実装してきた
+
+\begin{itemize}
+\item One-Hotベクトル化
+\item 全結合層
+\item Softmax
+\item 交差エントロピー損失
+\end{itemize}
+
+を、PyTorch の \texttt{nn.Module} を使って一つのモデルとしてまとめます。
+
+\begin{lstlisting}[language=Python]
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+torch.manual_seed(1234)
+
+class CharModel(nn.Module):
+
+    def __init__(self, vocab_size):
+        super().__init__()
+
+        self.vocab_size = vocab_size
+
+        # one-hot を入力する全結合層
+        self.linear = nn.Linear(vocab_size, vocab_size)
+
+    def forward(self, idx, targets=None):
+
+        # idx : (B, T)
+
+        # one-hot ベクトル化
+        x = F.one_hot(idx, num_classes=self.vocab_size).float()
+
+        # Linear
+        logits = self.linear(x)
+
+        # loss の計算
+        if targets is None:
+            loss = None
+        else:
+            B, T, C = logits.shape
+
+            logits = logits.view(B * T, C)
+            targets = targets.view(B * T)
+
+            loss = F.cross_entropy(logits, targets)
+
+        return logits, loss
+
+    def generate(self, idx, max_new_tokens):
+
+        for _ in range(max_new_tokens):
+
+            # 順伝播
+            logits, loss = self(idx)
+
+            # 最後の時刻だけ取り出す
+            logits = logits[:, -1, :]  # (B, C)
+
+            # softmax
+            probs = F.softmax(logits, dim=-1)
+
+            # サンプリング
+            idx_next = torch.multinomial(probs, num_samples=1)
+
+            # 後ろに連結
+            idx = torch.cat((idx, idx_next), dim=1)
+
+        return idx
+
+\end{lstlisting}
+
+\texttt{forward()} が順伝播、
+\texttt{generate()} が文章生成を担当しています。
+
+
+\subsection{学習の準備}
+
+学習を進めるために、以下の3つの関数を準備します。
+
+\begin{itemize}
+    \item \texttt{get\_batch}  
+    学習データの中からランダムに一部分を切り出し、
+    入力データと正解データのペアを作成します。
+
+    \item \texttt{estimate\_loss}  
+    学習用データと検証用データに対する損失関数の値を計算します。
+    学習が順調に進んでいるかを確認するために使用します。
+
+    \item \texttt{start\_training}  
+    実際の学習ループを実行する関数です。
+    データの取得、損失関数の計算、逆伝播、パラメータ更新を繰り返します。
+\end{itemize}
+
+これらの関数では、以下の設定値を使用します。
+
+\begin{itemize}
+    \item \texttt{max\_iters}  
+    学習ループを何回実行するかを表します。
+
+    \item \texttt{learning\_rate}  
+    パラメータをどの程度更新するかを表す学習率です。
+
+    \item \texttt{eval\_iters}  
+    損失関数を評価するときに、何回バッチを取得して平均を取るかを表します。
+
+    \item \texttt{eval\_interval}  
+    学習中に損失関数を何ステップごとに表示するかを表します。
+
+    \item \texttt{block\_size}  
+    一度にモデルへ入力する文字数です。
+
+    \item \texttt{batch\_size}  
+    一度に学習へ使用する文字列の個数です。
+\end{itemize}
+
+今回は以下の値を設定します。
+
+\begin{lstlisting}[language=Python]
+max_iters = 1000
+learning_rate = 0.01
+eval_iters = 50
+eval_interval = 10
+block_size = 9
+batch_size = 4
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python]
+n = int(0.9 * len(data)) 
+train_data = data[:n]
+val_data = data[n:]
+
+def get_batch(data):
+    # ランダムに文字列の開始位置を取得
+    ix = torch.randint(len(data) - block_size, (batch_size,))
+
+    # 入力と正解を作成
+    x = torch.stack([data[i:i+block_size] for i in ix])
+    y = torch.stack([data[i+1:i+block_size+1] for i in ix])
+
+    return x, y
+
+
+@torch.no_grad()
+def estimate_loss(model):
+    out = {}
+    model.eval()
+
+    for split in ['train', 'val']:
+        target_data = train_data if split == 'train' else val_data
+
+        losses = torch.zeros(eval_iters)
+
+        for k in range(eval_iters):
+            X, Y = get_batch(target_data)
+            logits, loss = model(X, Y)
+            losses[k] = loss.item()
+
+        out[split] = losses.mean()
+
+    model.train()
+    return out
+
+
+def start_training(model):
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
+
+    train_loss, val_loss, iterations = [], [], []
+
+    for iter in range(max_iters):
+
+        if iter % eval_interval == 0 or iter == max_iters - 1:
+            losses = estimate_loss(model)
+
+            print(
+                f"step {iter}: "
+                f"train loss {losses['train']:.4f}, "
+                f"val loss {losses['val']:.4f}"
+            )
+
+            train_loss.append(losses['train'])
+            val_loss.append(losses['val'])
+            iterations.append(iter)
+
+        xb, yb = get_batch(train_data)
+
+        logits, loss = model(xb, yb)
+
+        optimizer.zero_grad(set_to_none=True)
+        loss.backward()
+        optimizer.step()
+
+    return train_loss, val_loss, iterations
+\end{lstlisting}
+
+\subsection{学習の実行}
+
+準備した \texttt{start\_training} 関数を使って、モデルを学習します。
+
+\begin{lstlisting}[language=Python]
+train_loss, val_loss, iterations = start_training(model)
+\end{lstlisting}
+
+\subsection{文字の生成}
+
+学習したモデルを使って、文字を生成してみましょう。
+
+以下のコードでは、最初にインデックス \texttt{0} に対応する文字を入力します。
+その後、モデルが予測した文字を次の入力として使いながら、
+逐次的に文字を生成します。
+
+\begin{lstlisting}[language=Python]
+model = CharModel(vocab_size=len(chars))
+output = decode(model.generate(torch.tensor([[0]]),
+                            max_new_tokens=5000)[0].tolist())
+print(output)
+\end{lstlisting}
+
+読者は自身が作成したデータで学習させているため、
+出力結果は異なる可能性があります。
+
+私の環境では、以下のような文章が生成されました。
+
+\begin{lstlisting}[language={}]
+「カ。
+「わょうコレぐうぶんしれも、す。マモをが、ひかンジのちは、コト、ふぐ。
+キカイは、つは、しんきく。」
+
+そのひのなにかに、がえいは、ナガメいきで、ガイは、ツ。
+
+キニフルトニ、し、あたしゃすこをたちは、
+ナニリカヲウッは、そのぶのひとのとりがたのこにすこハ、カイ。」
+
+3ってきんでいけがみ」
+
+「は、ひょうをルシハナラがは、セ、ツク。」
+「ケミタエナニガョウカ。
+
+みつホかわがうコニハ、つのぶんちらにひとがは、
+くヲエルニヲコトト。んだれこしつくうしょう、
+してかいりがうしあっヨ
+
+そのがすこしいだつもった。」
+「ナカレバらた。」のがくしあとこっカイ。
+\end{lstlisting}

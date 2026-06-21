@@ -1,0 +1,1079 @@
+\chapter{全結合層とソフトマックスの組み合わせ}
+前章では、GPTの入出力の構造について説明しました。
+本章からは、実際にモデルの作成に入ります。
+ただし、いきなりGPTを構築するのではなく、
+まずは非常にシンプルなモデルから始めます。
+その中で、後の章でも繰り返し登場する基本的な概念を押さえていきましょう。
+そもそも文字列が入力され、それがどのようにモデル内部で処理されて、次の文字が出力されるのでしょうか。
+シンプルなモデルを通してイメージを固めることが本章の目的です。
+
+\section{足し算と掛け算の演算ノード}
+モデル内部では数値が処理されています。その処理内容は足し算や掛け算といった基本的な演算によって構成されています。
+構成を図で描くとより理解がしやすいため、本セクションでは基本要素となる足し算と掛け算を押さえます。
+このあと、$x$ や $z$ といった数学的な記号を使って説明します。
+これは、数値を文字で置き換えて表しており、特定の数値を固定するというより、
+なんらかの数値が入るよ、ということになります。
+具体的な数をその都度書く代わりに記号を使うことで、同じ構造を一般的な形で表現しやすくなります。
+\subsection{2個の入力を足し合わせて1個の出力}
+二つの数値 $x_1$ と $x_2$ を足して $z$ を得る様子を以下で表現します。
+
+\begin{tcolorbox}[title=2個の数値を足し合わせるイメージ]
+\centering
+\begin{tikzpicture}[
+    node distance=2cm,
+    every node/.style={font=\small},
+    sum/.style={circle, draw, minimum size=1cm}
+]
+
+% 入力ノード
+\node (x1) {$x_1$};
+\node[below=2cm of x1] (x2) {$x_2$};
+
+% 足し算ノード（中央）
+\node[sum, right=3cm of x1, yshift=-1cm] (sum) {$+$};
+
+% 出力
+\node[right=3cm of sum] (y) {$z$};
+
+% 矢印
+\draw[->] (x1) -- (sum);
+\draw[->] (x2) -- (sum);
+\draw[->] (sum) -- (y);
+
+\end{tikzpicture}
+
+この図は，入力 $x_1$ と $x_2$ を加算し，
+その結果を $z$ として出力する処理を表しています。
+
+\[
+z = x_1 + x_2
+\]
+
+\end{tcolorbox}
+
+具体的な計算してみましょう。\\
+例えば、$x_1 = 4$, $x_2 = 5$ とすると、
+\[
+z = x_1 + x_2 = 4 + 5 = 9
+\]
+となります。
+
+\subsection{任意の個数の入力を足し合わせて1個の出力}
+では，入力の数を増やすとどうなるでしょうか。  
+読み進める前に，一度ここで立ち止まって考えてみましょう。
+足し算ノードは，入力の数が増えても自然に拡張することができます。  
+つまり，いくつ入力が来ても，それらをすべて足し合わせることができます。
+
+\begin{tcolorbox}[title=任意個の数値を足し合わせるイメージ]
+\centering
+\begin{tikzpicture}[
+    node distance=1.5cm,
+    every node/.style={font=\small},
+    sum/.style={circle, draw, minimum size=1cm}
+]
+
+% 入力ノード
+\node (x1) {$x_1$};
+\node[below=of x1] (x2) {$x_2$};
+\node[below=of x2] (dots) {$\vdots$};
+\node[below=of dots] (xn) {$x_n$};
+
+% 足し算ノード
+\node[sum, right=3cm of dots] (sum) {$+$};
+
+% 出力
+\node[right=3cm of sum] (y) {$z$};
+
+% 矢印
+\draw[->] (x1) -- (sum);
+\draw[->] (x2) -- (sum);
+\draw[->] (xn) -- (sum);
+\draw[->] (sum) -- (y);
+
+\end{tikzpicture}
+
+\vspace{0.8em}
+
+このとき，出力 $z$ はすべての入力の和として表され，
+
+\[
+z = x_1 + x_2 + \cdots + x_n
+\]
+
+となります。
+
+\end{tcolorbox}
+
+\subsection{2個の数値を掛けて一つの出力}
+
+同様に，掛け算もノードとして表現することができます。  
+ここで用いている $w$ は，ニューラルネットワークにおいては
+\textbf{重み（weight）}と呼ばれ，
+入力の重要度を調整する役割を持つ値として解釈されます。
+
+\begin{tcolorbox}[title=掛け算ノードのイメージ]
+\centering
+\begin{tikzpicture}[
+    node distance=2cm,
+    every node/.style={font=\small},
+    mul/.style={circle, draw, minimum size=1cm}
+]
+
+% 入力ノード
+\node (w) {$w$};
+\node[below=2cm of w] (x) {$x$};
+
+% 掛け算ノード（中央）
+\node[mul, right=3cm of w, yshift=-1cm] (mul) {$\times$};
+
+% 出力
+\node[right=3cm of mul] (y) {$z$};
+
+% 矢印
+\draw[->] (w) -- (mul);
+\draw[->] (x) -- (mul);
+\draw[->] (mul) -- (y);
+
+\end{tikzpicture}
+
+
+この図は，入力 $w$ と $x$ を掛け合わせ，
+その結果を $z$ として出力する処理を表しています。
+
+\[
+z = w \times x
+\]
+
+\end{tcolorbox}
+
+例えば、$w = 3$, $x = 4$ とすると、
+\[
+z = w x = 3 \cdot 4 = 12
+\]
+となります。
+
+同様に，重み $w$ をエッジ上に記述する表現もよく用いられます。  
+この表現では，本来の「掛け算ノード（$\times$）」を省略し，
+エッジに書かれた $w$ が「この途中で $w$ を掛けている」ことを表しています。
+
+\begin{tcolorbox}[title=エッジに重みを書く表現]
+\centering
+\begin{tikzpicture}[
+    node distance=3cm,
+    every node/.style={font=\small}
+]
+
+% 入力
+\node (x) {$x$};
+
+% 出力
+\node[right=4cm of x] (y) {$z$};
+
+% 矢印（エッジに重みを書く）
+\draw[->] (x) -- node[midway, above] {$w$} (y);
+
+\end{tikzpicture}
+
+
+このとき，出力 $z$ は
+
+\[
+z = w x
+\]
+
+として計算されます。
+\end{tcolorbox}
+
+\subsection{任意の個数の入力に重みを掛けて足し合わせ，一つの出力}
+
+掛け算ノードと足し算ノードを組み合わせると，
+複数の入力にそれぞれ重みを掛け，
+それらを足し合わせる構造を表すことができます。
+
+\begin{tcolorbox}[title=重み付き和のイメージ]
+\centering
+\begin{tikzpicture}[
+    node distance=1.5cm,
+    every node/.style={font=\small},
+    sum/.style={circle, draw, minimum size=1cm}
+]
+
+% 入力ノード
+\node (x1) {$x_1$};
+\node[below=of x1] (x2) {$x_2$};
+\node[below=of x2] (dots) {$\vdots$};
+\node[below=of dots] (xn) {$x_n$};
+
+% 足し算ノード
+\node[sum, right=3cm of dots] (sum) {$+$};
+
+% 出力
+\node[right=3cm of sum] (y) {$z$};
+
+% 矢印
+\draw[->] (x1) -- node[midway, above] {$w_1$} (sum);
+\draw[->] (x2) -- node[midway, above] {$w_2$} (sum);
+\draw[->] (xn) -- node[midway, above] {$w_n$} (sum);
+\draw[->] (sum) -- (y);
+
+\end{tikzpicture}
+
+この図は，各入力 $x_i$ に対して重み $w_i$ を掛け，
+その結果をすべて足し合わせて出力 $z$ を得る処理を表しています。
+
+\[
+z = w_1 x_1 + w_2 x_2 + \cdots + w_n x_n
+\]
+
+\end{tcolorbox}
+
+例えば，
+{\centering
+$x_1 = 1,\quad x_2 = 2,\quad x_3 = 3$ \\
+$w_1 = 0.5,\quad w_2 = 1.0,\quad w_3 = -0.5$
+\par}
+とすると，
+\[
+\begin{aligned}
+z &= w_1 x_1 + w_2 x_2 + w_3 x_3 \\
+  &= 0.5 \cdot 1 + 1.0 \cdot 2 + (-0.5) \cdot 3 \\
+  &= 0.5 + 2.0 - 1.5 \\
+  &= 1.0
+\end{aligned}
+\]
+となります。
+
+\subsection{任意の個数の入力に重みを掛けて足し合わせ（バイアス付き）}
+先ほどの重み付き和では，入力がすべてゼロの場合，
+出力も必ずゼロになってしまいます。
+より一般的な表現とするために，
+定数項（バイアス項）を加えます。
+\begin{tcolorbox}[title=バイアス付き重み付き和のイメージ]
+\centering
+\begin{tikzpicture}[
+    node distance=1.5cm,
+    every node/.style={font=\small},
+    sum/.style={circle, draw, minimum size=1cm}
+]
+
+% 入力ノード
+\node (x1) {$x_1$};
+\node[below=of x1] (x2) {$x_2$};
+\node[below=of x2] (dots) {$\vdots$};
+\node[below=of dots] (xn) {$x_n$};
+
+% 足し算ノード
+\node[sum, right=3cm of dots] (sum) {$+$};
+
+% 出力
+\node[right=3cm of sum] (y) {$z$};
+
+% バイアス
+\node[below left=3cm and 1.8cm of sum] (b) {$b$};
+
+% 矢印
+\draw[->] (x1) -- node[midway, above] {$w_1$} (sum);
+\draw[->] (x2) -- node[midway, above] {$w_2$} (sum);
+\draw[->] (xn) -- node[midway, above] {$w_n$} (sum);
+
+\draw[->] (b) -- (sum);
+
+\draw[->] (sum) -- (y);
+
+\end{tikzpicture}
+
+この図は，各入力に重みを掛けた和に加えて，
+バイアス $b$ を加えた出力を表しています。
+
+\[
+z = w_1 x_1 + w_2 x_2 + \cdots + w_n x_n + b
+\]
+
+\end{tcolorbox}
+
+例えば，
+{\centering
+$x_1 = 1,\quad x_2 = 2,\quad x_3 = 3$ \\
+$w_1 = 0.5,\quad w_2 = 1.0,\quad w_3 = -0.5,\quad b = 2$
+\par}
+とすると，
+\[
+\begin{aligned}
+z &= w_1 x_1 + w_2 x_2 + w_3 x_3 + b \\
+  &= 0.5 \cdot 1 + 1.0 \cdot 2 + (-0.5) \cdot 3 + 2 \\
+  &= 0.5 + 2.0 - 1.5 + 2 \\
+  &= 3.0
+\end{aligned}
+\]
+となります。
+
+pytorch の Linear を利用すると，重み付き和とバイアスの計算を簡単に実装することができます。
+\begin{lstlisting}[language=Python]
+import torch
+import torch.nn as nn
+
+# 入力（バッチ1, 次元3）
+x = torch.tensor([[1.0, 2.0, 3.0]])
+
+# Linear層（入力3 → 出力1）
+linear = nn.Linear(3, 1)
+
+# 重みとバイアスを確認
+print("weight:", linear.weight)
+print("bias:", linear.bias)
+
+# 出力
+z = linear(x)
+
+print(z)
+\end{lstlisting}
+
+\section{全結合層}
+
+これまで，掛け算ノードと足し算ノードを組み合わせることで，
+任意の $n$ 個の入力から 1 個の出力を得る計算の流れを見てきました。  
+ここではその構造をさらに一般化し，
+\textbf{複数の出力を同時に得る場合}を考えます。
+
+\subsection{2個の入力と2個の出力}
+
+ここでは，2 個の入力から 2 個の出力を得る構造を考えます。  
+入力として $x_1$，$x_2$ の 2 つの値を取り，
+出力を $z_1$，$z_2$ とします。
+
+このとき，それぞれの出力は，
+入力に対して異なる重みを掛けて足し合わせることで計算されます。
+
+\begin{tcolorbox}[title=2入力2出力の構造]
+\centering
+\begin{tikzpicture}[
+    node distance=2.5cm,
+    every node/.style={font=\small},
+    sum/.style={circle, draw, minimum size=0.9cm}
+]
+
+% 入力ノード
+\node (x1) {$x_1$};
+\node[below=of x1] (x2) {$x_2$};
+
+% 出力側の足し算ノード
+\node[sum, right=3cm of x1] (sum1) {$+$};
+\node[sum, right=3cm of x2] (sum2) {$+$};
+
+% 出力
+\node[right=2cm of sum1] (y1) {$z_1$};
+\node[right=2cm of sum2] (y2) {$z_2$};
+
+% 入力→出力1
+\draw[->] (x1) -- node[pos=0.3, above] {$w_{11}$} (sum1);
+\draw[->] (x2) -- node[pos=0.3, below] {$w_{12}$} (sum1);
+
+% 入力→出力2
+\draw[->] (x1) -- node[pos=0.3, above] {$w_{21}$} (sum2);
+\draw[->] (x2) -- node[pos=0.3, below] {$w_{22}$} (sum2);
+
+% 出力矢印
+\draw[->] (sum1) -- (y1);
+\draw[->] (sum2) -- (y2);
+
+\end{tikzpicture}
+
+\vspace{0.8em}
+
+この図は，各出力 $z_1, z_2$ が，
+それぞれ異なる重みを用いて入力の重み付き和として計算されることを表しています。
+
+\[
+\begin{aligned}
+z_1 &= w_{11}x_1 + w_{12}x_2 \\
+z_2 &= w_{21}x_1 + w_{22}x_2
+\end{aligned}
+\]
+
+\end{tcolorbox}
+
+具体例として、入力を
+\[
+x_1 = 2,\quad x_2 = 3
+\]
+重みパラメータを
+\[
+w_{11}=1,\; w_{12}=-1,\;
+w_{21}=2,\; w_{22}=0.5
+\]
+とすると、
+
+\[
+\begin{aligned}
+z_1 &= 1\cdot2 + (-1)\cdot3 = -1 \\
+z_2 &= 2\cdot2 + 0.5\cdot3 = 5.5
+\end{aligned}
+\]
+となります。
+
+\begin{tcolorbox}[title=重みパラメータの添字の意味]
+入出力の数が増えると，重みパラメータの添字が少しややこしくなります。
+ここでは，重み $w_{ji}$ の添字を次のように考えます。
+
+「$i$ 番目の入力から $j$ 番目の出力を計算するために使われる重み」
+です。
+\end{tcolorbox}
+
+\subsection{2個の入力（バイアス付き）から2個の出力}
+
+定数項（バイアス項）を加えてみましょう。
+
+\begin{tcolorbox}[title=バイアス付き全結合層の構造（2入力2出力）]
+\centering
+\begin{tikzpicture}[
+    node distance=1.8cm,
+    every node/.style={font=\small},
+    sum/.style={circle, draw, minimum size=0.9cm}
+]
+
+% 入力ノード
+\node (x1) {$x_1$};
+\node[below=of x1] (x2) {$x_2$};
+
+% 出力側の足し算ノード
+\node[sum, right=2.5cm of x1] (sum1) {$+$};
+\node[sum, right=2.5cm of x2] (sum2) {$+$};
+
+% 出力
+\node[right=1.6cm of sum1] (y1) {$z_1$};
+\node[right=1.6cm of sum2] (y2) {$z_2$};
+
+% バイアス
+\node[above left=0.5cm and 0.2cm of sum1] (b1) {$b_1$};
+\node[above left=0.5cm and 0.2cm of sum2] (b2) {$b_2$};
+
+% 入力→出力1
+\draw[->] (x1) -- node[pos=0.35, above] {$w_{11}$} (sum1);
+\draw[->] (x2) -- node[pos=0.35, below] {$w_{12}$} (sum1);
+
+% 入力→出力2
+\draw[->] (x1) -- node[pos=0.35, above] {$w_{21}$} (sum2);
+\draw[->] (x2) -- node[pos=0.35, below] {$w_{22}$} (sum2);
+
+% バイアス→出力
+\draw[->] (b1) -- (sum1);
+\draw[->] (b2) -- (sum2);
+
+% 出力
+\draw[->] (sum1) -- (y1);
+\draw[->] (sum2) -- (y2);
+
+\end{tikzpicture}
+
+\vspace{0.8em}
+
+この図は，各出力に対してバイアス項を加えた重み付き和を表しています。
+
+\[
+\begin{aligned}
+z_1 &= w_{11}x_1 + w_{12}x_2 + b_1 \\
+z_2 &= w_{21}x_1 + w_{22}x_2 + b_2
+\end{aligned}
+\]
+
+\end{tcolorbox}
+
+具体例として，入力を
+\[
+x_1 = 1,\quad x_2 = 2
+\]
+重みパラメータとバイアスを
+\[
+w_{11}=2,\; w_{12}=1,\;
+w_{21}=-1,\; w_{22}=3
+\]
+\[
+b_1 = 1,\quad b_2 = -2
+\]
+とします。
+
+このとき，出力は
+\[
+\begin{aligned}
+z_1 &= 2\cdot1 + 1\cdot2 + 1 = 5 \\
+z_2 &= (-1)\cdot1 + 3\cdot2 - 2 = 3
+\end{aligned}
+\]
+となります。
+
+\vspace{0.5em}
+
+一方で，入力が
+\[
+x_1 = 0,\quad x_2 = 0
+\]
+の場合は，
+\[
+\begin{aligned}
+z_1 &= b_1 = 1 \\
+z_2 &= b_2 = -2
+\end{aligned}
+\]
+となります。
+
+\vspace{0.5em}
+
+このように，バイアス項は，
+入力がゼロであっても出力を調整する役割を持つことが分かります。
+
+\subsection{任意の個数の入出力}
+
+これまでの内容を一般化すると，
+任意の $n$ 個の入力と $m$ 個の出力を持つ構造は，
+次のように表すことができます。
+
+\begin{tcolorbox}[title=全結合層の一般形（n入力 m出力）]
+\centering
+\begin{tikzpicture}[
+    node distance=1.6cm,
+    every node/.style={font=\small},
+    sum/.style={circle, draw, minimum size=0.9cm}
+]
+
+% ===== 入力（n個） =====
+\node (x1) {$x_1$};
+\node[below=of x1] (x2) {$x_2$};
+\node[below=of x2] (xdots) {$\vdots$};
+\node[below=of xdots] (xn) {$x_n$};
+
+% ===== 出力側の和ノード（m個） =====
+\node[sum, right=6.0cm of x1] (sum1) {$+$};
+\node[sum, right=6.0cm of x2] (sum2) {$+$};
+\node[right=6.0cm of xdots] (sumdots) {$\vdots$};
+\node[sum, right=6.0cm of xn] (summ) {$+$};
+
+% ===== 出力（m個） =====
+\node[right=2cm of sum1] (y1) {$z_1$};
+\node[right=2cm of sum2] (y2) {$z_2$};
+\node[right=2cm of sumdots] (ydots) {$\vdots$};
+\node[right=2cm of summ] (ym) {$z_m$};
+
+% ===== バイアス =====
+\node[above left=0.5cm and 0.2cm of sum1] (b1) {$b_1$};
+\node[below left=0.5cm and 0.2cm of sum2] (b2) {$b_2$};
+\node[above left=0.8cm and 0.2cm of summ] (bm) {$b_m$};
+
+% ===== エッジ =====
+\draw[->] (x1) -- node[pos=0.35, above] {$w_{11}$} (sum1);
+\draw[->] (x2) -- node[pos=0.35, below] {$w_{12}$} (sum1);
+\draw[->] (xn) -- node[pos=0.35, below] {$w_{1n}$} (sum1);
+
+\draw[->] (x1) -- node[pos=0.35, above] {$w_{21}$} (sum2);
+\draw[->] (x2) -- node[pos=0.5, below] {$w_{22}$} (sum2);
+\draw[->] (xn) -- node[pos=0.35, below] {$w_{2n}$} (sum2);
+
+\draw[->] (x1) -- node[pos=0.15, above] {$w_{m1}$} (summ);
+\draw[->] (x2) -- node[pos=0.15, below] {$w_{m2}$} (summ);
+\draw[->] (xn) -- node[pos=0.35, below] {$w_{mn}$} (summ);
+
+% ===== バイアス =====
+\draw[->] (b1) -- (sum1);
+\draw[->] (b2) -- (sum2);
+\draw[->] (bm) -- (summ);
+
+% ===== 出力 =====
+\draw[->] (sum1) -- (y1);
+\draw[->] (sum2) -- (y2);
+\draw[->] (summ) -- (ym);
+
+\end{tikzpicture}
+
+\vspace{0.8em}
+
+この構造では，各出力 $z_j$ は，
+入力に重みを掛けて足し合わせた値にバイアスを加えることで計算されます。
+
+\[
+\begin{aligned}
+z_1 &= w_{11}x_1 + w_{12}x_2 + \cdots + w_{1n}x_n + b_1\\
+z_2 &= w_{21}x_1 + w_{22}x_2 + \cdots + w_{2n}x_n + b_2\\
+\vdots \\
+z_m &= w_{m1}x_1 + w_{m2}x_2 + \cdots + w_{mn}x_n + b_m
+\end{aligned}
+\]
+
+\end{tcolorbox}
+
+入力（$x_1, x_2, \ldots, x_n$）があり，
+それぞれの入力がすべての出力（$z_1, z_2, \ldots, z_m$）と接続されていることから，
+この構造は全結合層と呼ばれます。
+
+\begin{lstlisting}[language=Python]
+import torch
+import torch.nn as nn
+
+# 入力（バッチ1, 次元n=3）
+x = torch.tensor([[1.0, 2.0, 3.0]])
+
+# Linear層（入力n=3 → 出力m=3）
+linear = nn.Linear(3, 3)
+
+# 重みとバイアスを確認
+print("weight:", linear.weight)
+print("bias:", linear.bias)
+
+# 出力
+z = linear(x)
+
+print("output:", z)
+\end{lstlisting}
+
+\subsection{行列による表現}
+
+数学の道具である行列を使うと、
+全結合層の計算をよりコンパクトに表すことができます。
+
+行列とは、数を行と列の形に並べたものです。
+複数の式をひとまとまりにして扱えるため、
+入力が増えたり、出力が増えたりしても、
+同じ形で計算を表現できます。
+
+そのため、全結合層のように多くの重みを用いる計算では、
+行列を使うことで式が見通しやすくなり、
+理論的な整理もしやすくなります。
+
+\begin{tcolorbox}[title=全結合層の行列表現]
+
+\[
+\mathbf{z} = W\mathbf{x} + \mathbf{b}
+\]
+
+\vspace{0.5em}
+
+ここで，各記号は次のように定義されます：
+
+\[
+\mathbf{x} =
+\begin{pmatrix}
+x_1 \\
+\vdots \\
+x_n
+\end{pmatrix},
+\quad
+\mathbf{z} =
+\begin{pmatrix}
+z_1 \\
+\vdots \\
+z_m
+\end{pmatrix},
+\]
+
+\[
+W =
+\begin{pmatrix}
+w_{11} & \cdots & w_{1n} \\
+\vdots & \ddots & \vdots \\
+w_{m1} & \cdots & w_{mn}
+\end{pmatrix},
+\quad
+\mathbf{b} =
+\begin{pmatrix}
+b_1 \\
+\vdots \\
+b_m
+\end{pmatrix}
+\]
+
+\end{tcolorbox}
+
+例えば、入力が2つ、出力が2つの場合を考えます。
+
+\[
+\mathbf{x} =
+\begin{pmatrix}
+1 \\
+2
+\end{pmatrix},
+\quad
+W =
+\begin{pmatrix}
+1 & 2 \\
+3 & 4
+\end{pmatrix},
+\quad
+\mathbf{b} =
+\begin{pmatrix}
+1 \\
+1
+\end{pmatrix}
+\]
+
+このとき、
+
+\[
+\begin{aligned}
+W\mathbf{x}
+&=
+\begin{pmatrix}
+1 & 2 \\
+3 & 4
+\end{pmatrix}
+\begin{pmatrix}
+1 \\
+2
+\end{pmatrix} \\
+&=
+\begin{pmatrix}
+1 \cdot 1 + 2 \cdot 2 \\
+3 \cdot 1 + 4 \cdot 2
+\end{pmatrix} \\
+&=
+\begin{pmatrix}
+5 \\
+11
+\end{pmatrix}
+\end{aligned}
+\]
+
+となります。さらに、ここにバイアス $\mathbf{b}$ を足すと、
+
+\[
+\begin{aligned}
+\mathbf{z}
+&= W\mathbf{x} + \mathbf{b} \\
+&=
+\begin{pmatrix}
+5 \\
+11
+\end{pmatrix}
++
+\begin{pmatrix}
+1 \\
+1
+\end{pmatrix} \\
+&=
+\begin{pmatrix}
+6 \\
+12
+\end{pmatrix}
+\end{aligned}
+\]
+
+となります。
+
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  >=Latex,
+  node distance=1.5cm,
+  box/.style={draw, minimum width=4.2cm, minimum height=1.4cm, align=center},
+  io/.style={align=center}
+]
+
+\node[io] (in) {$\mathbf{x}$};
+
+\node[box, above=of in] (fc) {全結合層};
+
+\node[io, above=of fc] (out) {$\mathbf{z}$};
+
+\draw[->, thick] (in) -- (fc);
+\draw[->, thick] (fc) -- (out);
+
+\end{tikzpicture}
+\caption{全結合層を通る様子}
+\label{fig:through_fully_connected_layer}
+\end{figure}
+
+\section{文字の入力}
+
+ここでは上記の図に文字を入力するための構造を考えます。
+以下のように非常にシンプルな形で、一字毎に入力します。
+
+前の文字を入力し、次の文字を予測します。
+例えば、以下のように、逐次的に文字列を生成できます。
+
+{\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{c c c}
+\textbf{入力} & & \textbf{出力} \\
+\hline
+お & $\rightarrow$ & は \\
+は & $\rightarrow$ & よ \\
+よ & $\rightarrow$ & う \\
+う & $\rightarrow$ & ご \\
+ご & $\rightarrow$ & ざ \\
+ざ & $\rightarrow$ & い \\
+い & $\rightarrow$ & ま \\
+ま & $\rightarrow$ & す \\
+す & $\rightarrow$ & \text{。} \\
+\end{tabular}
+\par}
+\vspace{-0.4\baselineskip}
+\noindent
+では、そもそも文字をどのように全結合層に入力するべきか考えてみましょう。
+前章で学んだように、文字にはそれぞれインデックスが割り当てられています。
+例えば、「おはよう」という文字列は、次のように表現できます：
+
+{\centering
+\text{おはよう} \;\rightarrow\; [1,\, 5,\, 3,\, 2]
+\par}
+
+このように、文字列をインデックスの列として扱うことができます。
+しかし、インデックスの順は文字の意味とは全く関係がないため、
+インデックスをそのまま入力として使用すると問題があります。
+そこで、各インデックスをそのまま使うのではなく、
+ベクトルとして表現することを考えます。
+具体的には、対応する位置だけを $1$ とし、それ以外を $0$ とするベクトルとして表現します。
+以下では，「お」を入力した場合の例を図で示します。
+\begin{tcolorbox}[title=全結合層の一般形（n入力 m出力）]
+\centering
+\begin{tikzpicture}[
+    node distance=1.6cm,
+    every node/.style={font=\small},
+    sum/.style={circle, draw, minimum size=0.9cm}
+]
+
+% ===== 入力（n個） =====
+\node (x1) {1};
+\node[below=of x1] (x2) {0};
+\node[below=of x2] (xdots) {$\vdots$};
+\node[below=of xdots] (xn) {0};
+
+% ===== 出力側の和ノード（m個） =====
+\node[sum, right=6.0cm of x1] (sum1) {$+$};
+\node[sum, right=6.0cm of x2] (sum2) {$+$};
+\node[right=6.0cm of xdots] (sumdots) {$\vdots$};
+\node[sum, right=6.0cm of xn] (summ) {$+$};
+
+% ===== 出力（m個） =====
+\node[right=2cm of sum1] (y1) {$z_1$};
+\node[right=2cm of sum2] (y2) {$z_2$};
+\node[right=2cm of sumdots] (ydots) {$\vdots$};
+\node[right=2cm of summ] (ym) {$z_m$};
+
+% ===== バイアス =====
+\node[above left=0.5cm and 0.2cm of sum1] (b1) {$b_1$};
+\node[below left=0.5cm and 0.2cm of sum2] (b2) {$b_2$};
+\node[above left=0.8cm and 0.2cm of summ] (bm) {$b_m$};
+
+% ===== エッジ =====
+\draw[->] (x1) -- node[pos=0.35, above] {$w_{11}$} (sum1);
+\draw[->] (x2) -- node[pos=0.35, below] {$w_{12}$} (sum1);
+\draw[->] (xn) -- node[pos=0.35, below] {$w_{1n}$} (sum1);
+
+\draw[->] (x1) -- node[pos=0.35, above] {$w_{21}$} (sum2);
+\draw[->] (x2) -- node[pos=0.5, below] {$w_{22}$} (sum2);
+\draw[->] (xn) -- node[pos=0.35, below] {$w_{2n}$} (sum2);
+
+\draw[->] (x1) -- node[pos=0.15, above] {$w_{m1}$} (summ);
+\draw[->] (x2) -- node[pos=0.15, below] {$w_{m2}$} (summ);
+\draw[->] (xn) -- node[pos=0.35, below] {$w_{mn}$} (summ);
+
+% ===== バイアス =====
+\draw[->] (b1) -- (sum1);
+\draw[->] (b2) -- (sum2);
+\draw[->] (bm) -- (summ);
+
+% ===== 出力 =====
+\draw[->] (sum1) -- (y1);
+\draw[->] (sum2) -- (y2);
+\draw[->] (summ) -- (ym);
+
+\end{tikzpicture}
+
+\vspace{0.8em}
+
+インデックスが1である文字は，
+$x_1 = 1$，それ以外の $x_i = 0$ となる。
+
+その結果，各出力 $z_j$ は，
+対応する1つの重みのみが寄与する形となる：
+
+\[
+\begin{aligned}
+z_1 &= w_{11} + b_1\\
+z_2 &= w_{21} + b_2\\
+\vdots \\
+z_m &= w_{m1} + b_m
+\end{aligned}
+\]
+
+\end{tcolorbox}
+
+\begin{lstlisting}[language=Python]
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+# ===== 例として語彙サイズを設定 =====
+vocab_size = len(chars)
+
+# 入力（one-hot）
+input_text = "こ"
+indices = torch.tensor(encode(input_text), dtype=torch.long)
+x = F.one_hot(indices, num_classes=vocab_size).float()
+
+print("input shape:", x.shape)  # (文字数, vocab_size)
+
+# ===== Linear層 =====
+linear = nn.Linear(vocab_size, vocab_size)
+
+# 重みとバイアス
+print("weight:", linear.weight)
+print("bias:", linear.bias)
+
+# ===== 出力 =====
+z = linear(x)
+
+print("output shape:", z.shape)
+\end{lstlisting}
+
+\section{文字の出力}
+
+\subsection{ソフトマックス}
+前のセクションでは，文字を全結合層に入力する方法を確認しました。
+ここでは，全結合層の出力
+$z_1, z_2, \dots, z_m$ をもとに，
+次に出力する文字を決める方法を考えます。
+
+各 $z_i$ は，ある文字に対応するスコアとして捉えることができます。
+値が大きいほど，その文字が次に現れやすいことを意味します。
+
+例えば，次のような出力が得られたとします。
+
+\[
+3,\ -1,\ 2,\ 1.5,\ 0.5,\ -0.3
+\]
+
+この場合，$3$ が一番高いスコアであり，
+$-1$ が一番低いスコアです。
+単純に考えると，一番高いスコアに対応する文字を選べばよいように見えます。
+
+しかし，このままでは各文字がどの程度選ばれやすいのかを
+直観的に比較しづらく，またランダム性を持たせて文字を選ぶことも難しくなります。
+
+そこで，これらのスコアを次のような確率の形に変換することを考えます。
+
+\[
+0.5593,\ 0.0102,\ 0.2057,\ 0.1248,\ 0.0459,\ 0.0541
+\]
+
+この形であれば，各値を確率として自然に解釈できます。
+例えば $0.5593$ であれば，
+「その文字が約 $56\%$ の確率で選ばれそうだ」と読むことができます。
+
+つまり，$z_1, z_2, \dots, z_m$ を，
+次の条件を満たす $y_1, y_2, \dots, y_m$ に変換したいということです。
+
+\begin{itemize}
+    \item 合計が $1$
+    \item すべて $0$ 以上 $1$ 以下
+\end{itemize}
+
+単純に，全ての値を合計で割る方法はどうでしょうか。
+一度，試してみます。ここで，合計を表す記号として総和記号を用います。
+
+\[
+\sum_{j=1}^{m} z_j = z_1 + z_2 + \cdots + z_m
+\]
+
+このとき，各要素を次のように変換できます：
+
+\[
+\frac{z_1}{\sum_{j=1}^{m} z_j},\ 
+\frac{z_2}{\sum_{j=1}^{m} z_j},\ 
+\dots,\ 
+\frac{z_m}{\sum_{j=1}^{m} z_j}
+\]
+
+しかし，この方法には問題があります。
+$z_j$ は負の値をとることがあるため，
+$\sum_{j=1}^{m} z_j$ が $0$ になる可能性があります。
+
+この場合，分母が $0$ となり，
+上記の式は定義できません。
+
+そこで，すべての値を正に変換する方法を考えます。
+ここで指数関数を用います。
+
+\[
+e^{z}
+\]
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[
+    axis lines=middle,
+    xlabel={$z$},
+    ylabel={$e^{z}$},
+    xmin=-3, xmax=3,
+    ymin=0, ymax=10,
+    samples=100,
+    domain=-3:3,
+    width=8cm,
+    height=6cm,
+]
+\addplot[thick] {exp(x)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+指数関数は，どのような実数を入力しても常に正の値を返します。
+また，入力が大きいほど値は急激に増加し，
+小さい値は $0$ に近づきます。
+
+つまり，入力値の差を強調する性質を持っています。
+この性質は，スコアの違いを明確な確率の差へと変換するうえで有効です。
+
+そこで，各スコア $z_i$ に指数関数を適用し，
+それらを正規化することで確率を得ます。
+これを \textbf{ソフトマックス関数} と呼びます：
+
+\[
+y_i = \frac{e^{z_i}}{\sum_{j=1}^{m} e^{z_j}}
+\]
+
+\subsection*{1字ずつの文字生成}
+ここでは、「お」を最初に入力して、逐次的に文字を生成してみましょう。
+
+\begin{lstlisting}[language=Python]
+# ===== 1文字から次の文字を生成 =====
+def generate_next_char(ch):
+    # 文字 → インデックス
+    idx = torch.tensor(encode(ch), dtype=torch.long)
+
+    # one-hot
+    x = F.one_hot(idx, num_classes=vocab_size).float()
+
+    # Linear
+    z = linear(x)
+
+    # softmax（確率に変換）
+    probs = F.softmax(z, dim=-1)
+
+    # サンプリング
+    next_idx = torch.multinomial(probs, num_samples=1)
+
+    # インデックス → 文字
+    return decode([next_idx.item()])
+
+
+# ===== 逐次生成 =====
+text = "お"
+
+for _ in range(10):
+    next_char = generate_next_char(text[-1])
+    text += next_char
+
+print(text)
+\end{lstlisting}
+
+\begin{tcolorbox}[title=補足：実際の実装について]
+本節では，全結合層やOne-Hot表現を用いて，
+処理の流れを理解することを目的としています。
+
+実際の実装では，\texttt{nn.Module} を用いてモデルを定義し，
+\texttt{nn.Embedding} や複数の層を組み合わせて構築するのが一般的です。
+
+また，One-Hot表現をそのまま用いることは少なく，
+Embedding層によって効率的なベクトル表現に変換することが多いです。
+
+これらの内容は，本書を読み進めるにつれて
+徐々に明らかになり，最終的には実際のモデル構築へとつながっていきます。
+\end{tcolorbox}
